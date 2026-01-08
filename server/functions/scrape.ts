@@ -1,4 +1,5 @@
 import { validateUrl } from "@/function/validateUrl";
+import { prettyFormatHtml } from "@/function/prettyFormatHtml";
 import type { ScrapeOptions } from "@/types";
 import logger from "../utils/logger";
 
@@ -88,10 +89,13 @@ export async function scrapeRawHtml(
     try {
       const rendered = await cloudflareFetchRenderedHtml(validUrl);
       if (rendered && rendered.length > 50) {
+        // Use reusable pretty formatter
+        const prettyHtml = await prettyFormatHtml(rendered);
+
         return {
-          html: rendered,
+          html: prettyHtml,
           source: "cloudflare",
-          fetchedChars: rendered.length,
+          fetchedChars: prettyHtml.length,
         };
       }
     } catch (err: unknown) {
@@ -115,12 +119,15 @@ export async function scrapeRawHtml(
     const text = await response.text();
 
     if (text.length > 50) {
-      logger.info(`Worker proxy: fetched HTML (${text.length} chars)`);
+      // Use reusable pretty formatter
+      const prettyHtml = await prettyFormatHtml(text);
+      logger.info(`Worker proxy: fetched HTML (${prettyHtml.length} chars)`);
+
       return {
-        html: text,
+        html: prettyHtml,
         source: "proxy",
         proxyUrl,
-        fetchedChars: text.length,
+        fetchedChars: prettyHtml.length,
       };
     }
     throw new Error("Content too short");

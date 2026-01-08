@@ -95,7 +95,7 @@ export async function* convertGenerator(
 
     // 3. CONVERTING
     yield { type: "status", status: ScrapeStatus.CONVERTING };
-    yield { type: "log", level: "info", message: `Converting with AI...` };
+    yield { type: "log", level: "info", message: `Converting to Markdown...` };
 
     // Pass the cleaned HTML to save tokens and improve focus for the AI
     let markdown = await convertToMarkdown(cleanedHtml, options);
