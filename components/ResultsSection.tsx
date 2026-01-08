@@ -9,18 +9,26 @@ import {
   X,
   Maximize2,
   Minimize2,
+  Activity,
+  Zap,
 } from "lucide-react";
 import { TabType, ScrapeStatus } from "../types";
 import { useAppContext } from "../context/AppContext";
 import { renderMarkdown } from "../function/renderMarkdown";
 import { CodeEditor } from "./CodeEditor";
 import { renderHtml } from "@/function/renderHtml";
+// IMPORT THE NEW TOOLS
+import { scanComplexity, ComplexityResult } from "@/lib/complexityScanner";
+import { optimizeHtmlForLLM } from "@/lib/htmlOptimizer";
 
 type ResultsMode = "convert" | "scrape" | "clean";
 
 interface ResultsSectionProps {
   mode?: ResultsMode;
 }
+
+// Extend TabType locally if needed, or just cast string
+type ExtendedTabType = TabType | "complexity";
 
 const ResultsSection: React.FC<ResultsSectionProps> = ({
   mode = "convert",
@@ -38,8 +46,11 @@ const ResultsSection: React.FC<ResultsSectionProps> = ({
     setIsMaximized,
   } = useAppContext();
 
-  const [activeTab, setActiveTab] = useState<TabType>("preview");
+  const [activeTab, setActiveTab] = useState<ExtendedTabType>("preview");
   const [copied, setCopied] = useState(false);
+  const [complexityData, setComplexityData] = useState<ComplexityResult | null>(
+    null,
+  );
 
   useEffect(() => {
     if (status === ScrapeStatus.SUCCESS && scrapeResult) {
@@ -48,17 +59,22 @@ const ResultsSection: React.FC<ResultsSectionProps> = ({
       const effectiveMode = scrapeResult.mode || mode;
 
       if (effectiveMode === "scrape") {
-        // Raw scrape usually defaults to code view
         setActiveTab("raw");
       } else if (effectiveMode === "clean") {
-        // Clean mode defaults to Preview now
         setActiveTab("preview");
       } else {
-        // Convert/Markdown mode
         setActiveTab("preview");
       }
     }
   }, [status, scrapeResult, setIsMaximized, mode]);
+
+  useEffect(() => {
+    if (isMaximized) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+  }, [isMaximized]);
 
   const handleClose = () => {
     setStatus(ScrapeStatus.IDLE);
@@ -66,6 +82,7 @@ const ResultsSection: React.FC<ResultsSectionProps> = ({
     setHtml("");
     setMarkdown("");
     setIsMaximized(false);
+    setComplexityData(null);
   };
 
   const handleMaximize = () => {
@@ -81,8 +98,9 @@ const ResultsSection: React.FC<ResultsSectionProps> = ({
       textToCopy = markdown;
     } else if (activeTab === "raw") {
       textToCopy = html;
+    } else if (activeTab === "complexity" && complexityData) {
+      textToCopy = JSON.stringify(complexityData, null, 2);
     } else if (activeTab === "preview") {
-      // If in preview, copy based on mode
       const effectiveMode = scrapeResult.mode || mode;
       textToCopy = effectiveMode === "convert" ? markdown : html;
     }
@@ -92,14 +110,24 @@ const ResultsSection: React.FC<ResultsSectionProps> = ({
     setTimeout(() => setCopied(false), 2000);
   };
 
+  // --- NEW HANDLERS ---
+
+  const handleComplexityCheck = () => {
+    const result = scanComplexity(html);
+    setComplexityData(result);
+    setActiveTab("complexity");
+  };
+
+  const handleOptimizeHtml = async () => {
+    const optimized = await optimizeHtmlForLLM(html);
+    setHtml(optimized);
+    setActiveTab("raw");
+  };
+
   if (!scrapeResult) return null;
 
   const effectiveMode = scrapeResult.mode || mode;
-
-  // Markdown Conversion Mode
   const isMarkdownMode = effectiveMode === "convert";
-
-  // HTML Modes (Clean or Scrape)
   const isHtmlMode = effectiveMode === "clean" || effectiveMode === "scrape";
 
   return (
@@ -139,6 +167,28 @@ const ResultsSection: React.FC<ResultsSectionProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {/* --- NEW TEST BUTTONS (HTML MODE ONLY) --- */}
+            {isHtmlMode && (
+              <div className="hidden sm:flex items-center gap-2 mr-2 border-r border-zinc-200 pr-4">
+                <button
+                  onClick={handleComplexityCheck}
+                  className="flex items-center gap-1.5 px-3 py-1.5 h-9 bg-purple-50 hover:bg-purple-100 text-purple-700 text-xs font-medium rounded-lg transition-colors border border-purple-200"
+                  title="Analyze HTML complexity"
+                >
+                  <Activity className="h-3.5 w-3.5" />
+                  Check Score
+                </button>
+                <button
+                  onClick={handleOptimizeHtml}
+                  className="flex items-center gap-1.5 px-3 py-1.5 h-9 bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-medium rounded-lg transition-colors border border-amber-200"
+                  title="Strip non-semantic tags"
+                >
+                  <Zap className="h-3.5 w-3.5" />
+                  Optimize
+                </button>
+              </div>
+            )}
+
             <button
               onClick={handleCopy}
               className="flex items-center gap-2 px-3 py-1.5 h-9 bg-zinc-50 hover:bg-zinc-100 border border-zinc-200 text-zinc-600 text-xs font-medium rounded-lg transition-colors mr-2"
@@ -177,13 +227,23 @@ const ResultsSection: React.FC<ResultsSectionProps> = ({
 
         {/* Tab Navigation */}
         <div className="flex px-4 sm:px-6 gap-6 overflow-x-auto no-scrollbar">
-          {/* Preview Tab (Always available) */}
+          {/* Preview Tab */}
           <TabButton
             active={activeTab === "preview"}
             onClick={() => setActiveTab("preview")}
             icon={<Eye className="h-4 w-4" />}
             label="Preview"
           />
+
+          {/* Complexity Tab (Only visible when active) */}
+          {activeTab === "complexity" && (
+            <TabButton
+              active={true}
+              onClick={() => {}}
+              icon={<Activity className="h-4 w-4" />}
+              label="Complexity Analysis"
+            />
+          )}
 
           {/* Editor Tab (Context aware) */}
           {isMarkdownMode && (
@@ -217,9 +277,59 @@ const ResultsSection: React.FC<ResultsSectionProps> = ({
                   {renderMarkdown(markdown)}
                 </div>
               ) : (
-                /* HTML Previewer */
                 <div className="prose max-w-none">{renderHtml(html)}</div>
               )}
+            </div>
+          </div>
+        )}
+
+        {/* --- COMPLEXITY TAB --- */}
+        {activeTab === "complexity" && complexityData && (
+          <div className="absolute inset-0 overflow-y-auto custom-scrollbar bg-white p-8">
+            <div className="max-w-2xl mx-auto">
+              <div
+                className={`p-6 rounded-xl border ${
+                  complexityData.isComplex
+                    ? "bg-red-50 border-red-200"
+                    : "bg-green-50 border-green-200"
+                } mb-8`}
+              >
+                <h3
+                  className={`text-lg font-bold ${
+                    complexityData.isComplex ? "text-red-800" : "text-green-800"
+                  } mb-2`}
+                >
+                  Verdict:{" "}
+                  {complexityData.isComplex ? "AI REQUIRED" : "TURNDOWN SAFE"}
+                </h3>
+                <p className="text-zinc-600">
+                  Total Complexity Score:{" "}
+                  <span className="font-mono font-bold text-zinc-900">
+                    {complexityData.score}
+                  </span>
+                </p>
+              </div>
+
+              <h4 className="text-sm font-semibold text-zinc-500 uppercase tracking-wider mb-4">
+                Detailed Breakdown
+              </h4>
+              <ul className="space-y-3">
+                {complexityData.reason.length === 0 ? (
+                  <li className="text-zinc-500 italic">
+                    No complex elements detected.
+                  </li>
+                ) : (
+                  complexityData.reason.map((reason, idx) => (
+                    <li
+                      key={idx}
+                      className="flex items-center gap-3 p-3 bg-zinc-50 border border-zinc-100 rounded-lg"
+                    >
+                      <div className="h-2 w-2 rounded-full bg-orange-400 shrink-0" />
+                      <span className="text-zinc-700">{reason}</span>
+                    </li>
+                  ))
+                )}
+              </ul>
             </div>
           </div>
         )}

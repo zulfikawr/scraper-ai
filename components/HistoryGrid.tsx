@@ -1,5 +1,12 @@
 import React from "react";
-import { Clock, Trash2, ArrowRight, Calendar } from "lucide-react";
+import {
+  Clock,
+  Trash2,
+  ArrowRight,
+  Calendar,
+  FileCode,
+  Globe,
+} from "lucide-react";
 import { motion, AnimatePresence, Variants } from "motion/react";
 import { HistoryItem, ScrapeResult, ScrapeStatus } from "../types";
 import { useAppContext } from "../context/AppContext";
@@ -28,6 +35,14 @@ const itemVariants: Variants = {
     scale: 0.5,
     transition: { duration: 0.2 },
   },
+};
+
+const getHostname = (url: string) => {
+  try {
+    return new URL(url).hostname;
+  } catch (e) {
+    return "HTML File";
+  }
 };
 
 const HistoryGrid: React.FC = () => {
@@ -96,69 +111,79 @@ const HistoryGrid: React.FC = () => {
         layout
       >
         <AnimatePresence mode="popLayout">
-          {history.map((item) => (
-            <motion.div
-              layout
-              key={item.id}
-              variants={itemVariants}
-              initial="hidden"
-              animate="visible"
-              exit="exit"
-              onClick={() => handleLoadItem(item)}
-              whileHover={{
-                y: -4,
-                boxShadow: "0 10px 30px -10px rgba(0,0,0,0.1)",
-              }}
-              whileTap={{ scale: 0.98 }}
-              className="group relative bg-white rounded-xl shadow-sm border border-zinc-200 p-4 cursor-pointer flex flex-col min-h-40"
-            >
-              {/* Operation Badge */}
-              <div className="flex items-start justify-between gap-2 mb-1">
-                <span className="text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded bg-zinc-100 text-zinc-600">
-                  {item.operation || "convert"}
-                </span>
-              </div>
+          {history.map((item) => {
+            const hostname = getHostname(item.url);
+            const isFile = hostname === "HTML File";
 
-              <div className="flex-grow">
-                <h3
-                  className="font-medium text-sm text-zinc-900 line-clamp-2 leading-relaxed"
-                  title={item.title}
-                >
-                  {item.title || "Untitled Page"}
-                </h3>
-                <p className="text-xs text-zinc-400 font-mono mt-2 truncate opacity-70">
-                  {new URL(item.url).hostname}
-                </p>
-              </div>
-
-              <div className="mt-4 pt-3 border-t border-zinc-50 flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-[10px] text-zinc-400 font-medium">
-                  <Calendar className="h-3 w-3" />
-                  <span>{new Date(item.timestamp).toLocaleDateString()}</span>
+            return (
+              <motion.div
+                layout
+                key={item.id}
+                variants={itemVariants}
+                initial="hidden"
+                animate="visible"
+                exit="exit"
+                onClick={() => handleLoadItem(item)}
+                whileHover={{
+                  y: -4,
+                  boxShadow: "0 10px 30px -10px rgba(0,0,0,0.1)",
+                }}
+                whileTap={{ scale: 0.98 }}
+                className="group relative bg-white rounded-xl shadow-sm border border-zinc-200 p-4 cursor-pointer flex flex-col min-h-40"
+              >
+                {/* Operation Badge */}
+                <div className="flex items-start justify-between gap-2 mb-1">
+                  <span className="text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded bg-zinc-100 text-zinc-600">
+                    {item.operation || "convert"}
+                  </span>
                 </div>
 
-                <div className="flex items-center">
-                  <motion.button
-                    onClick={(e) => handleDeleteItem(e, item.id)}
-                    whileHover={{
-                      scale: 1.1,
-                      backgroundColor: "#fef2f2",
-                      color: "#ef4444",
-                    }} // red-50, red-500
-                    whileTap={{ scale: 0.9 }}
-                    className="p-1.5 text-zinc-300 rounded-md transition-colors mr-1"
-                    title="Delete"
+                <div className="flex-grow">
+                  <h3
+                    className="font-medium text-sm text-zinc-900 line-clamp-2 leading-relaxed"
+                    title={item.title}
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </motion.button>
-
-                  <motion.div className="w-6 h-6 flex items-center justify-center rounded-full bg-zinc-50 text-zinc-300 transition-colors duration-300 group-hover:bg-zinc-900 group-hover:text-white">
-                    <ArrowRight className="h-3 w-3" />
-                  </motion.div>
+                    {item.title || "Untitled Page"}
+                  </h3>
+                  <p className="text-xs text-zinc-400 font-mono mt-2 truncate opacity-70 flex items-center gap-1.5">
+                    {isFile ? (
+                      <FileCode className="h-3 w-3" />
+                    ) : (
+                      <Globe className="h-3 w-3" />
+                    )}
+                    <span>{hostname}</span>
+                  </p>
                 </div>
-              </div>
-            </motion.div>
-          ))}
+
+                <div className="mt-4 pt-3 border-t border-zinc-50 flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 text-[10px] text-zinc-400 font-medium">
+                    <Calendar className="h-3 w-3" />
+                    <span>{new Date(item.timestamp).toLocaleDateString()}</span>
+                  </div>
+
+                  <div className="flex items-center">
+                    <motion.button
+                      onClick={(e) => handleDeleteItem(e, item.id)}
+                      whileHover={{
+                        scale: 1.1,
+                        backgroundColor: "#fef2f2",
+                        color: "#ef4444",
+                      }} // red-50, red-500
+                      whileTap={{ scale: 0.9 }}
+                      className="p-1.5 text-zinc-300 rounded-md transition-colors mr-1"
+                      title="Delete"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </motion.button>
+
+                    <motion.div className="w-6 h-6 flex items-center justify-center rounded-full bg-zinc-50 text-zinc-300 transition-colors duration-300 group-hover:bg-zinc-900 group-hover:text-white">
+                      <ArrowRight className="h-3 w-3" />
+                    </motion.div>
+                  </div>
+                </div>
+              </motion.div>
+            );
+          })}
         </AnimatePresence>
       </motion.div>
     </motion.div>

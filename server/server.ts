@@ -19,7 +19,8 @@ app.set("trust proxy", 1);
 
 // Middleware
 app.use(cors()); // Enable CORS for all origins
-app.use(express.json()); // Parse JSON bodies
+app.use(express.json({ limit: "5mb" })); // Parse JSON bodies
+app.use(express.urlencoded({ limit: "5mb", extended: true }));
 
 // Rate limiting: 10 requests per minute per IP
 const limiter = rateLimit({

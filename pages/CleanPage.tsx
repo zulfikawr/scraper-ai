@@ -8,7 +8,7 @@ import LoadingState from "@/components/LoadingState";
 import ErrorState from "@/components/ErrorState";
 import { SpiderWeb } from "@/components/SpiderWeb";
 import { cleanHtml } from "@/services/api";
-import { ScrapeOptions, ScrapeStatus, ScrapeResult } from "@/types";
+import { ScrapeStatus, ScrapeResult } from "@/types";
 import { motion } from "motion/react";
 import { Play, Trash2, Upload, X } from "lucide-react";
 
